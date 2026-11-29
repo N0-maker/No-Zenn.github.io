@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4b0bd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12091f" media="(prefers-color-scheme: dark)">
+<title>Le Tirage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Thème dégradé rouge → bleu — modifie ces variables pour changer toute l’ambiance */
+  --bg:#f6d3dc;--g1:#f29aa9;--g2:#c7b3ee;--g3:#8db6f3;
+  --ink:#2a1a46;--dim:#5b4a7e;--red:#b0173a;--accent:#b0173a;--gold:#3d4fb0;--gold2:#f7efff;
+  --glow:rgba(120,110,230,.5);--dot:120,110,230;
+  --back1:#a8173f;--back2:#3b3fa8;--front1:#ffffff;--front2:#e4ecff;
+  color-scheme:light;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12091f;--g1:#4a0f2a;--g2:#241449;--g3:#0f2a5c;--ink:#f3eaff;--dim:#b8abd8;--red:#ff6b86;--accent:#ff8fa3;--gold:#8fb0ff;--gold2:#f0e8ff;
+  --glow:rgba(143,176,255,.45);--dot:143,176,255;
+  --back1:#7a1230;--back2:#1f3a8a;--front1:#2a2050;--front2:#171233;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;height:100%}
+body{height:100%;margin:0;background:linear-gradient(160deg,var(--g1) 0%,var(--g2) 48%,var(--g3) 100%);
+  color:var(--ink);font-family:"Cormorant Garamond",Georgia,"Times New Roman",serif;overflow:hidden;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+#stage{position:relative;z-index:1;height:100%}
+
+/* Cadre extérieur */
+.frame{position:fixed;z-index:2;pointer-events:none;
+  inset:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  border:2px solid var(--gold);border-radius:6px;box-shadow:0 0 24px var(--glow),inset 0 0 50px rgba(var(--dot),.14)}
+.frame::before{content:"";position:absolute;inset:6px;border:1px solid var(--red);border-radius:3px;opacity:.65}
+.frame i{position:absolute;width:20px;height:20px;display:grid;place-items:center;font-style:normal;font-size:17px;line-height:1;color:var(--gold);text-shadow:0 0 6px var(--bg),0 0 2px var(--bg)}
+.frame i:nth-child(1){top:-10px;left:-10px}.frame i:nth-child(2){top:-10px;right:-10px}
+.frame i:nth-child(3){bottom:-10px;left:-10px}.frame i:nth-child(4){bottom:-10px;right:-10px}
+
+.scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;overflow-y:auto;overflow-x:hidden;
+  padding:28px calc(28px + env(safe-area-inset-right,0px)) 28px calc(28px + env(safe-area-inset-left,0px));
+  opacity:0;filter:blur(14px);transform:translateY(16px) scale(.98);pointer-events:none;transition:opacity 1s ease,filter 1s ease,transform 1s ease}
+.scene>:first-child{margin-top:auto}.scene>:last-child{margin-bottom:auto}
+.scene.on{opacity:1;filter:none;transform:none;pointer-events:auto}
+h1{font-weight:600;font-size:clamp(2.2rem,9vw,4.5rem);letter-spacing:.16em;margin:0 0 .4em;text-transform:uppercase;color:var(--red);text-shadow:0 2px 0 var(--gold2),0 4px 30px var(--glow)}
+p{font-size:clamp(1.3rem,4.2vw,2rem);line-height:1.5;max-width:30ch;margin:0 0 1.2em;font-style:italic;transition:opacity .35s}
+.sub{color:var(--dim);font-size:1rem;letter-spacing:.2em;text-transform:uppercase;margin-bottom:1.2em}
+button{touch-action:manipulation;-webkit-appearance:none;appearance:none}
+button.go{background:none;border:1px solid var(--accent);color:var(--accent);padding:.75em 1.6em;font:inherit;font-size:1.05rem;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;border-radius:999px;transition:.4s;min-height:46px}
+button.go:hover,button.go:focus-visible,button.go:active{background:var(--accent);color:var(--bg);box-shadow:0 6px 24px var(--glow);outline:none}
+button.go.ghost{border-color:var(--dim);color:var(--dim)}
+button.go.ghost:hover,button.go.ghost:focus-visible,button.go.ghost:active{background:var(--dim);color:var(--bg);box-shadow:none}
+.moons{display:flex;gap:14px;margin-bottom:1em}
+.moon{width:14px;height:14px;border-radius:50%;border:1px solid var(--gold);transition:.6s}
+.moon.done{background:var(--gold);box-shadow:0 0 12px var(--glow)}
+.moon.cur{animation:pulse 2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 14px var(--glow)}}
+
+.cards{display:flex;gap:clamp(8px,2vw,18px);flex-wrap:wrap;justify-content:center;max-width:900px}
+.cards.lock{pointer-events:none}
+.card{width:clamp(84px,17vw,140px);aspect-ratio:2/3;perspective:800px;-webkit-perspective:800px;cursor:pointer;opacity:0;transform:translateY(30px);transition:opacity .8s,transform .8s,filter .8s;background:none;border:0;padding:0;font:inherit;color:inherit}
+.card.in{opacity:1;transform:none}
+@media (hover:hover){.card.in:hover{transform:translateY(-8px)}}
+.flip{position:relative;width:100%;height:100%;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transition:transform 1.1s cubic-bezier(.2,.7,.2,1)}
+.flip.rev{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:12px;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:2px solid var(--gold);display:grid;place-items:center;box-shadow:0 8px 22px rgba(90,20,20,.28)}
+.face::before{content:"";position:absolute;inset:6px;border-radius:7px;border:1px solid var(--gold2);opacity:.75;pointer-events:none}
+/* Dos des cartes : rouge profond, motif losanges, médaillon doré */
+.back{background:radial-gradient(circle at 50% 50%,rgba(240,207,122,.28),transparent 55%),
+  repeating-linear-gradient(45deg,var(--back1) 0 7px,var(--back2) 7px 14px);box-shadow:0 8px 22px rgba(90,20,20,.3),inset 0 0 18px rgba(0,0,0,.35)}
+.back::after{content:"✦";width:52%;aspect-ratio:1;border:1px solid var(--gold2);border-radius:50%;display:grid;place-items:center;color:var(--gold2);
+  font-size:clamp(1.1rem,4vw,1.8rem);text-shadow:0 0 12px rgba(255,220,130,.85);background:radial-gradient(circle,rgba(240,207,122,.3),transparent 70%)}
+/* Face des cartes : parchemin doré, cadre fin */
+.front{transform:rotateY(180deg);background:linear-gradient(160deg,var(--front1),var(--front2));padding:16px 14px;color:var(--ink);font-size:clamp(.85rem,2.3vw,1.05rem);line-height:1.3;font-style:italic;font-weight:600}
+.card.picked .flip{transform:translateY(-8px) scale(1.08)}
+.card.picked .face{box-shadow:0 0 34px var(--glow),0 0 12px rgba(163,20,31,.45)}
+.card.dim{opacity:.35}
+.card.gone{opacity:0;filter:blur(8px);transform:scale(.9)}
+.card.big{width:clamp(190px,52vw,270px)}
+.card.big .front{font-size:clamp(1.15rem,3.6vw,1.5rem);padding:26px 22px;box-shadow:0 0 44px var(--glow)}
+
+.confirm{min-height:6.5em;margin-top:1.4em;opacity:0;pointer-events:none;transition:opacity .6s}
+.confirm.on{opacity:1;pointer-events:auto}
+.confirm .q{font-size:1.3rem;font-style:italic;margin-bottom:.8em}
+.confirm .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.verdict{margin-top:1.6em;min-height:3em;color:var(--dim);font-size:1.15rem;max-width:34ch}
+.verdict,.again{opacity:0;transition:opacity 1.2s}
+.verdict.on,.again.on{opacity:1}
+
+/* Son, suspense, fin */
+#snd{position:fixed;z-index:3;top:calc(max(10px,env(safe-area-inset-top)) + 14px);right:calc(max(10px,env(safe-area-inset-right)) + 14px);width:44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--gold);background:var(--front1);color:var(--ink);font-size:1.15rem;cursor:pointer;opacity:.9;display:grid;place-items:center}
+.sub{transition:opacity .35s}
+@keyframes tremble{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-2px,1px) rotate(-.8deg)}75%{transform:translate(2px,-1px) rotate(.8deg)}}
+@keyframes throb{50%{box-shadow:0 0 50px var(--glow),0 0 22px rgba(163,20,31,.6)}}
+.card.tremble{animation:tremble .16s infinite}
+.card.tremble .face{animation:throb 1s infinite}
+.mention{opacity:0;transition:opacity 1.2s;margin:1.2em 0 1.4em;max-width:30ch;font-style:italic;font-size:1.2rem;color:var(--red)}
+.mention.on{opacity:1}
+
+/* Petits écrans / téléphone en paysage */
+@media (max-height:560px){
+  .scene{padding-top:20px;padding-bottom:20px}
+  p{font-size:1.2rem;margin-bottom:.7em}.sub{margin-bottom:.6em}.moons{margin-bottom:.5em}
+  .card{width:clamp(64px,12vw,100px)}.card.big{width:150px}
+  .confirm{min-height:5em;margin-top:.8em}
+}
+@media (max-width:380px){.go{letter-spacing:.1em;font-size:.95rem}}
+@media (prefers-reduced-motion:reduce){.scene,.card,.flip{transition-duration:.01s}.moon.cur{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<main id="stage" aria-live="polite"></main>
+<div class="frame" aria-hidden="true"><i>❖</i><i>❖</i><i>❖</i><i>❖</i></div>
+<button id="snd" type="button" aria-label="Activer ou couper le son" aria-pressed="false">🔊</button>
+
+<script>
+// ✎ À modifier : les propositions cachées derrière les cartes
+const PROPOSITIONS = [
+  "un nouveau sac",
+  "votre prochaine coupe de cheveux sera totalement assurée",
+  "un sortie ensemble",
+  "Un nouveau sac",
+  "un présent de votre choix"
+];
+const INTRO = [
+  {t:"Le Tirage", s:"Quelqu’un a laissé quelque chose pour toi", b:"Entrer"},
+  {t:null, p:"Disons que ...derrière chaque carte se cache une promesse.", b:"Me suivez vous ?"},
+  {t:null, p:"Tu les verras un instant, puis elles disparaîtront. Fie-toi à ta mémoire… et à ton instinct.", b:"c'et par ici mademoiselle !"},
+  {t:null, p:"Trois tirages, au plus. Si le destin se répète, il n’y en aura que deux.", b:"Je suis prête"}
+];
+const MANCHES = 3;      // nombre maximum de tirages
+const REVEAL_SECS = 3;  // durée d’affichage des propositions
+const SHUFFLES = 8;     // nombre de mélanges visibles
+
+const stage = document.getElementById('stage');
+const shuffle = a => { a = [...a]; for (let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];} return a; };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let current = null;
+
+// ♪ Son : tout est généré en direct (Web Audio), aucun fichier audio à charger.
+const A = (() => {
+  let ctx, master, bus, send, nbuf, started = false, ended = false, muted = false, busy = false, timers = [];
+  const btn = document.getElementById('snd');
+  const NOTES = [523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7, 1318.5];   // gamme mineure, tendue
+
+  function init(){
+    if (ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    ctx = new AC();
+    master = ctx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ctx.destination);
+    bus = ctx.createGain(); bus.gain.value = 0; bus.connect(master);          // bus de la musique
+    const dl = ctx.createDelay(1), fb = ctx.createGain(), lp = ctx.createBiquadFilter();
+    dl.delayTime.value = .38; fb.gain.value = .5; lp.type = 'lowpass'; lp.frequency.value = 2000;
+    send = ctx.createGain(); send.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(master); // écho/réverb
+    nbuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return true;
+  }
+  function tone(f, dur, o = {}){
+    if (!ctx) return;
+    const {type = 'sine', vol = .15, att = .01, hold = 0, when = 0, wet = .35, dest = master} = o;
+    const t = ctx.currentTime + when, osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = type; osc.frequency.value = f;
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + att); if (hold) g.gain.setValueAtTime(vol, t + att + hold); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    osc.connect(g); g.connect(dest);
+    if (wet){ const s = ctx.createGain(); s.gain.value = wet; g.connect(s); s.connect(send); }
+    osc.start(t); osc.stop(t + dur + .05);
+  }
+  function noise(dur, o = {}){
+    if (!ctx) return;
+    const {vol = .1, f0 = 500, f1 = 2500, q = .8, when = 0} = o;
+    const t = ctx.currentTime + when, src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = nbuf; bp.type = 'bandpass'; bp.Q.value = q;
+    bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + dur * .4); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    src.connect(bp); bp.connect(g); g.connect(master); src.start(t); src.stop(t + dur + .05);
+  }
+  function thud(when, vol){
+    if (!ctx) return;
+    const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(42, t + .2);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + .28);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + .3);
+  }
+  // Musique féérique : nappes douces (accords lumineux) + harpe cristalline + scintillements
+  function startMusic(){
+    bus.gain.setTargetAtTime(.7, ctx.currentTime, 3);
+    const CH = [[130.8,164.8,196,246.9],[174.6,220,261.6,329.6],[110,164.8,196,246.9],[98,146.8,220,329.6]];
+    let ci = 0;
+    const pad = () => { if (ended) return;
+      CH[ci++ % CH.length].forEach((f, i) => {
+        tone(f, 9.5, {vol:.04, att:3, hold:2.5, when:i * .25, wet:.6, dest:bus});
+        tone(f * 2.003, 9.5, {type:'triangle', vol:.012, att:3.5, hold:2, when:i * .25, wet:.7, dest:bus});
+      });
+      timers.push(setTimeout(pad, 7000)); };
+    pad();
+    const harp = () => { if (ended) return;
+      const n = 3 + (Math.random() * 3 | 0), up = Math.random() < .6;
+      let k = Math.random() * 4 | 0;
+      for (let i = 0; i < n; i++){
+        const f = NOTES[Math.max(0, Math.min(NOTES.length - 1, up ? k + i : k + n - i))];
+        tone(f, 2.4, {vol:.05, att:.006, when:i * .21, wet:.85, dest:bus});
+        tone(f * 2, 1.1, {vol:.014, att:.006, when:i * .21, wet:.8, dest:bus});
+      }
+      timers.push(setTimeout(harp, 3200 + Math.random() * 3200)); };
+    timers.push(setTimeout(harp, 1800));
+    const sparkle = () => { if (ended) return;
+      tone(NOTES[5 + (Math.random() * 3 | 0)] * 2, .9, {vol:.013, att:.004, wet:.9, dest:bus});
+      timers.push(setTimeout(sparkle, 900 + Math.random() * 2200)); };
+    timers.push(setTimeout(sparkle, 3000));
+  }
+  if (btn) btn.addEventListener('click', () => {
+    muted = !muted; btn.textContent = muted ? '🔇' : '🔊'; btn.setAttribute('aria-pressed', String(muted));
+    if (ctx) master.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, .1);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx || ended) return;
+    if (document.hidden) ctx.suspend(); else ctx.resume();
+  });
+  return {
+    start(){ if (!init()) return; if (ctx.state === 'suspended') ctx.resume(); if (!started){ started = true; startMusic(); } },
+    click(){ tone(900, .09, {type:'triangle', vol:.1, wet:.15}); tone(1350, .06, {vol:.04, when:.015, wet:.1}); },
+    back(){ tone(300, .14, {type:'triangle', vol:.1, wet:.1}); },
+    select(){ tone(784, .9, {vol:.14, wet:.6}); tone(1175, 1.2, {vol:.1, when:.07, wet:.7}); tone(1568, 1.4, {vol:.06, when:.14}); noise(.5, {vol:.05, f0:3000, f1:7000}); },
+    confirm(){ [440, 554.4, 659.3, 880].forEach((f, i) => tone(f, 1.8, {vol:.09, att:.03, when:i * .05, wet:.6})); },
+    swish(){ noise(.4, {vol:.07, f0:700, f1:2800, q:.7}); },
+    flip(){ noise(.55, {vol:.1, f0:350, f1:1800}); tone(180, .2, {type:'triangle', vol:.05}); },
+    // Moment de suspense : la musique s’efface, le cœur s’accélère, un souffle monte
+    suspense(secs){
+      if (!ctx) return; busy = true;
+      bus.gain.setTargetAtTime(.25, ctx.currentTime, .6);
+      noise(secs, {vol:.16, f0:200, f1:5000, q:1.2});
+      tone(110, secs, {type:'sawtooth', vol:.05, att:secs * .9, wet:.3});
+      let t = 0, gap = .95, v = .08;
+      while (t < secs - .3){ thud(t, v); thud(t + .2, v * .7); gap = Math.max(.32, gap * .9); v = Math.min(.32, v * 1.08); t += gap; }
+    },
+    reveal(){
+      if (!ctx) return; busy = false;
+      [523.3, 659.3, 784, 1046.5, 1318.5].forEach((f, i) => tone(f, 2.8, {vol:.11, att:.02, when:i * .09, wet:.7}));
+      noise(1.2, {vol:.1, f0:2000, f1:7000, q:.6}); thud(0, .4);
+      bus.gain.setTargetAtTime(.6, ctx.currentTime + .8, 1.5);
+    },
+    fadeOut(){
+      if (!ctx) return; ended = true; timers.forEach(clearTimeout);
+      tone(659.3, 3, {vol:.08, wet:.8}); tone(880, 3.4, {vol:.06, when:.15, wet:.8});
+      bus.gain.setTargetAtTime(0, ctx.currentTime, 1.2);
+      setTimeout(() => { try { ctx.close(); } catch(e){} }, 7000);
+    }
+  };
+})();
+// Le son démarre au premier geste de l’utilisateur (obligatoire sur iOS et Android)
+['click', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, () => A.start(), true));
+
+function scene(html){
+  const el = document.createElement('section');
+  el.className = 'scene'; el.innerHTML = html; stage.appendChild(el);
+  return el;
+}
+async function show(el){
+  if (current){ current.classList.remove('on'); const old = current; setTimeout(()=>old.remove(),1100); await wait(700); }
+  current = el; void el.offsetWidth; el.classList.add('on');
+}
+function click(el, sel){ return new Promise(res => el.querySelector(sel).addEventListener('click', () => { A.click(); res(); }, {once:true})); }
+async function setText(p, t){ p.style.opacity = 0; await wait(350); p.textContent = t; p.style.opacity = 1; }
+
+async function intro(){
+  for (const s of INTRO){
+    const el = scene(`${s.t?`<h1>${s.t}</h1>`:''}${s.s?`<div class="sub">${s.s}</div>`:''}${s.p?`<p>${s.p}</p>`:''}<button class="go">${s.b}</button>`);
+    await show(el); await click(el,'.go');
+  }
+}
+
+// Mélange visible des cartes (technique FLIP : on réordonne puis on anime depuis l’ancienne position)
+async function shuffleCards(box){
+  box.classList.add('lock');
+  for (let r=0;r<SHUFFLES;r++){
+    const cards = [...box.children];
+    const first = cards.map(c => c.getBoundingClientRect());
+    shuffle(cards).forEach(c => box.appendChild(c));
+    [...box.children].forEach(c => {
+      const i = cards.indexOf(c), l = c.getBoundingClientRect();
+      c.style.transition = 'none';
+      c.style.transform = `translate(${first[i].left-l.left}px,${first[i].top-l.top}px) rotate(${(Math.random()*16-8).toFixed(1)}deg)`;
+    });
+    void box.offsetWidth;
+    [...box.children].forEach(c => { c.style.transition = 'transform .5s ease'; c.style.transform = ''; });
+    A.swish();
+    await wait(560);
+  }
+  [...box.children].forEach(c => { c.style.transition = ''; c.style.transform = ''; });
+  box.classList.remove('lock');
+}
+
+async function manche(n){
+  const order = shuffle(PROPOSITIONS);
+  const moons = Array.from({length:MANCHES},(_,i)=>`<span class="moon ${i<n?'done':''} ${i===n?'cur':''}"></span>`).join('');
+  const el = scene(`<div class="moons">${moons}</div><div class="sub">Tirage ${n+1}</div>
+    <p class="msg">Observe bien…</p><div class="cards"></div>
+    <div class="confirm"><div class="q">Est-ce bien cette carte que tu choisis ?</div>
+    <div class="row"><button class="go yes">Oui, c’est elle</button><button class="go ghost no">Non, je change</button></div></div>`);
+  const box = el.querySelector('.cards'), msg = el.querySelector('.msg'), conf = el.querySelector('.confirm');
+  order.forEach((txt,i)=>{
+    const c = document.createElement('button');
+    c.className = 'card'; c.setAttribute('aria-label','Carte mystère '+(i+1)); c._txt = txt;
+    c.innerHTML = `<div class="flip rev"><div class="face back"></div><div class="face front">${txt}</div></div>`;
+    box.appendChild(c);
+  });
+  box.classList.add('lock');
+  await show(el);
+  const cards = [...box.children];
+  for (const c of cards){ await wait(150); c.classList.add('in'); }
+
+  // 1) Les propositions sont visibles quelques secondes
+  for (let s=REVEAL_SECS; s>0; s--){ msg.textContent = `Observe bien… ${s}`; await wait(1000); }
+  // 2) Les cartes se retournent
+  A.flip();
+  cards.forEach(c => c.querySelector('.flip').classList.remove('rev'));
+  await setText(msg, "Elles se cachent…");
+  await wait(1300);
+  // 3) Puis elles se mélangent
+  await shuffleCards(box);
+  await setText(msg, "Choisis une carte.");
+
+  // 4) Choix + confirmation
+  box.classList.remove('lock');
+  let selected = null;
+  const chosen = await new Promise(res => {
+    cards.forEach(c => c.addEventListener('click', () => {
+      selected = c; A.select();
+      cards.forEach(x => { x.classList.toggle('picked', x===c); x.classList.toggle('dim', x!==c); });
+      conf.classList.add('on');
+    }));
+    el.querySelector('.no').addEventListener('click', () => {
+      A.back(); selected = null; cards.forEach(x => x.classList.remove('picked','dim')); conf.classList.remove('on');
+    });
+    el.querySelector('.yes').addEventListener('click', () => { if (selected){ A.confirm(); res(selected); } });
+  });
+  conf.classList.remove('on'); box.classList.add('lock');
+  cards.forEach(c => { c.classList.remove('dim'); if (c!==chosen) c.classList.add('gone'); });
+  await wait(1400);
+  return chosen._txt;
+}
+
+async function finale(picks, reason){
+  const final = picks[picks.length-1];
+  const el = scene(`<div class="sub">Le destin va parler…</div>
+    <button class="card big" tabindex="-1"><div class="flip"><div class="face back"></div><div class="face front">${final}</div></div></button>
+    <div class="verdict">${reason}</div><div class="mention">Les jeux sont faits, il ne qu'à suivre les cartes ✦</div><button class="go again">À une prochaine fois</button>`);
+  await show(el);
+  const card = el.querySelector('.card'), sub = el.querySelector('.sub');
+  card.classList.add('in','tremble');
+  A.suspense(6.5);                                   // ← moment de suspense avant la révélation
+  await wait(2400); await setText(sub, "Les cartes retiennent leur souffle…");
+  await wait(2000); await setText(sub, "Plus qu’un instant…"); card.style.animationDuration = '.09s';
+  await wait(1700);
+  card.classList.remove('tremble');
+  await wait(1000);                                  // silence
+  A.reveal();
+  card.querySelector('.flip').classList.add('rev');
+  await setText(sub, "Le destin a parlé");
+  await wait(1400);
+  el.querySelector('.verdict').classList.add('on');
+  await wait(1300);
+  el.querySelector('.mention').classList.add('on');
+  await wait(1300);
+  el.querySelector('.again').classList.add('on');
+  await click(el,'.again');
+}
+
+async function farewell(){
+  A.fadeOut();
+  const el = scene(`<div class="sub">Le tirage est terminé</div><h1>✦</h1><p>Merci d’avoir osé tirer une carte.<br>À une prochaine fois…</p>`);
+  await show(el);
+}
+
+async function run(){
+  {
+    await intro();
+    const picks = [];
+    let reason = "";
+    for (let n=0;n<MANCHES;n++){
+      picks.push(await manche(n));
+      if (n===1 && picks[1]===picks[0]){ reason = "Deux fois la même carte : le destin n’a pas hésité."; break; }
+    }
+    if (!reason) reason = (picks[2]===picks[0]||picks[2]===picks[1])
+      ? "Une carte est revenue : c’est elle qui reste."
+      : "Trois cartes, trois chemins : la dernière a eu le dernier mot.";
+    await finale(picks, reason);
+    await farewell();
+  }
+}
+
+// Décor : petites lueurs flottantes
+(function(){
+  const c = document.getElementById('sky'), x = c.getContext('2d'); let W,H,S=[],col='120,110,230';
+  const readCol = () => { col = getComputedStyle(document.documentElement).getPropertyValue('--dot').trim() || col; };
+  function size(){ const d=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight; c.width=W*d; c.height=H*d; x.setTransform(d,0,0,d,0,0); readCol();
+    S=Array.from({length:45},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*4+1,p:Math.random()*6,v:Math.random()*.25+.05})); }
+  size(); addEventListener('resize',size);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readCol);
+  (function f(t){ x.clearRect(0,0,W,H);
+    for(const s of S){ s.y-=s.v; if(s.y<-10) s.y=H+10;
+      x.fillStyle=`rgba(${col},${(.12+.18*Math.abs(Math.sin(t/2000+s.p))).toFixed(3)})`;
+      x.beginPath(); x.arc(s.x,s.y,s.r,0,6.3); x.fill(); }
+    requestAnimationFrame(f); })(0);
+})();
+
+run();
+</script>
+</body>
+</html>
